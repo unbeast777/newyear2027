@@ -1,0 +1,3970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2027 · Temple of the Fire Goat — Omikuji</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+JP:wght@300;400;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS — Wabi-Sabi & Sumi-e Palette
+       ========================================================================= */
+    :root {
+      --bg-sumi: #141311;
+      --bg-sumi-soft: #1e1c19;
+      --washi: #f5f0e6;
+      --washi-dark: #e8e0cf;
+      --tile-face: #fbf8f1;
+      --tile-side: #d8ccb8;
+      --tile-side-shadow: #b5a68e;
+      --ink-primary: #26221e;
+      --ink-muted: #6e6559;
+      --vermilion: #a83c32;
+      --vermilion-soft: #c45b4f;
+      --gold: #b89552;
+      --gold-glow: rgba(184, 149, 82, 0.42);
+      --gold-light: #e5cfa0;
+
+      --font-serif: "Cormorant Garamond", "Noto Serif JP", Georgia, serif;
+      --font-jp: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: var(--bg-sumi);
+      color: var(--ink-primary);
+      font-family: var(--font-serif);
+      overflow-x: hidden;
+    }
+
+    /* Ambient floating gold dust / ember motes canvas */
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0.7;
+    }
+
+    /* =========================================================================
+       STAGE 1: INTRO — 6-LAYER ANIME PAPER-CUT PARALLAX SCENE
+       Mobile-first (390x844 portrait), gracefully adapts to desktop.
+       Layers back to front:
+         1. bg.png        (1080x1920)
+         2. mountains.png (1080x700)
+         3. year.png      (1080x1080)
+         4. goat.png      (1080x1080)
+         5. lanterns.png  (1080x1080)
+         6. blossoms.png  (1080x1920)
+       ========================================================================= */
+    .intro-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: max(6vh, 36px);
+      background-color: #f4ece0;
+      overflow: hidden;
+      transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: none;
+    }
+
+    .intro-stage.exiting {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Zoom through the layers on button press — nearer layers fly past faster */
+    .intro-stage.entering .parallax-layer {
+      transition: transform 1.25s cubic-bezier(0.32, 0, 0.18, 1), opacity 0.9s ease;
+    }
+    .intro-stage.entering .layer-bg        { transform: scale(1.12); }
+    .intro-stage.entering .layer-mountains { transform: scale(1.26) translateY(4%); }
+    .intro-stage.entering .layer-year      { transform: scale(1.42) translateY(-6%); opacity: 0.4; }
+    .intro-stage.entering .layer-goat      { transform: scale(1.62) translateY(6%); opacity: 0.3; }
+    .intro-stage.entering .layer-lanterns  { transform: scale(1.9) translateY(-10%); opacity: 0; }
+    .intro-stage.entering .layer-blossoms  { transform: scale(2.15) translateY(16%); opacity: 0; }
+
+    .intro-stage.entering .intro-content {
+      transition: opacity 0.4s ease, transform 0.5s ease;
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+    }
+
+    .intro-stage.hidden {
+      display: none;
+    }
+
+    /* Subtle edge vignette to frame the paper-cut card and keep the button legible */
+    .intro-stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(245, 240, 230, 0) 62%, rgba(28, 18, 16, 0.42) 100%),
+        radial-gradient(circle at 50% 42%, transparent 55%, rgba(28, 18, 16, 0.16) 100%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    /* Full-screen parallax stack container */
+    .parallax-scene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* On desktop, keep the portrait composition nicely centered & uncropped */
+    .parallax-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    .parallax-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .parallax-layer img {
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    /* Hide green-screen layers until chroma-key finishes so green never flashes */
+    .parallax-layer img[data-chroma="true"] {
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .parallax-layer img[data-chroma="true"].chroma-ready {
+      opacity: 1;
+    }
+
+    /* Layer 1: Ivory sky, large red sun, faint gold clouds (1080x1920) */
+    .layer-bg img {
+      width: 108%;
+      height: 108%;
+      object-fit: cover;
+      object-position: center 22%;
+    }
+
+    /* Layer 2: Misty mountains, red pagoda, water (1080x700) */
+    .layer-mountains {
+      align-items: flex-end;
+      padding-bottom: 13%;
+    }
+    .layer-mountains img {
+      width: 108%;
+      max-width: 760px;
+      height: auto;
+      object-fit: contain;
+    }
+
+    /* Layer 3: Ornate "2027" stacked numeral (1080x1080) */
+    .layer-year {
+      align-items: flex-start;
+      padding-top: 9%;
+    }
+    .layer-year img {
+      width: min(56vw, 240px);
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 18px rgba(38, 22, 18, 0.16));
+    }
+
+    /* Layer 4: Majestic Fire Goat on dark rock (1080x1080) */
+    .layer-goat {
+      align-items: flex-end;
+      padding-bottom: 15%;
+    }
+    .layer-goat img {
+      width: min(88vw, 370px);
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 14px 24px rgba(24, 14, 12, 0.24));
+    }
+
+    /* Layer 5: Two red lanterns at far left & right (1080x1080) */
+    .layer-lanterns {
+      align-items: flex-start;
+      padding-top: 2%;
+    }
+    .layer-lanterns img {
+      width: 106%;
+      max-width: 680px;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 18px rgba(24, 14, 12, 0.2));
+    }
+
+    /* Layer 6: Plum blossom branches in bottom corners (1080x1920) */
+    .layer-blossoms {
+      align-items: flex-end;
+    }
+    .layer-blossoms img {
+      width: 106%;
+      max-width: 560px;
+      height: auto;
+      max-height: 100%;
+      object-fit: contain;
+      object-position: center bottom;
+      filter: drop-shadow(0 8px 18px rgba(24, 14, 12, 0.2));
+    }
+
+    /* Desktop / tablet landscape adaptation so nothing important is cropped */
+    @media (min-width: 640px) {
+      .layer-bg img {
+        width: 106%;
+        height: 106%;
+        object-position: center 28%;
+      }
+      .layer-mountains {
+        padding-bottom: 2%;
+      }
+      .layer-mountains img {
+        width: min(92vw, 960px);
+        max-width: 960px;
+      }
+      .layer-year {
+        align-items: center;
+        justify-content: center;
+        padding-top: 0;
+        padding-bottom: 18vh;
+        padding-right: 32vw;
+      }
+      .layer-year img {
+        width: min(28vw, 310px);
+      }
+      .layer-goat {
+        align-items: flex-end;
+        padding-bottom: 5vh;
+        padding-left: 16vw;
+      }
+      .layer-goat img {
+        width: min(44vh, 430px);
+      }
+      .layer-lanterns {
+        align-items: flex-start;
+        padding-top: 0;
+      }
+      .layer-lanterns img {
+        width: min(96vw, 920px);
+        max-width: 920px;
+      }
+      .layer-blossoms img {
+        width: min(96vw, 980px);
+        max-width: 980px;
+        max-height: 62vh;
+        object-fit: cover;
+        object-position: center bottom;
+      }
+    }
+
+    /* Ritual flash veil during Torii crossing */
+    .ritual-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 232, 185, 0.85) 0%, rgba(168, 60, 50, 0.28) 45%, rgba(20, 16, 15, 0.96) 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease;
+    }
+    .ritual-veil.active {
+      opacity: 1;
+    }
+
+    /* Intro Typography Overlay */
+    .intro-content {
+      position: relative;
+      z-index: 4;
+      text-align: center;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .intro-subtitle {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--washi);
+      text-shadow: 0 2px 10px rgba(20, 12, 10, 0.65);
+    }
+
+    .btn-enter {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(24, 18, 16, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(229, 207, 160, 0.62);
+      border-radius: 6px;
+      color: var(--washi);
+      font-family: var(--font-serif);
+      font-size: 14px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 13px 28px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      transition: all 0.25s ease;
+    }
+
+    .btn-enter .seal-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+      background: var(--vermilion);
+      color: var(--washi);
+      font-family: var(--font-jp);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0;
+    }
+
+    .btn-enter:hover {
+      background: rgba(168, 60, 50, 0.25);
+      border-color: var(--gold-light);
+      transform: translateY(-2px);
+    }
+
+    .btn-enter:active {
+      transform: translateY(0);
+    }
+
+    /* =========================================================================
+       STAGES 2 & 3: MAIN SANCTUM STAGE (GAME & SEALED OMIKUJI)
+       ========================================================================= */
+    .sanctum-stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sanctum-stage::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(168, 60, 50, 0.1) 0%, transparent 55%),
+        radial-gradient(circle at 50% 85%, rgba(184, 149, 82, 0.07) 0%, transparent 50%),
+        linear-gradient(180deg, #1d1b18 0%, #141311 100%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .sanctum-stage.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .sanctum-stage.hidden {
+      display: none;
+    }
+
+    .card {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--washi);
+      background-image:
+        radial-gradient(rgba(110, 101, 89, 0.06) 1px, transparent 0),
+        radial-gradient(rgba(184, 149, 82, 0.05) 1px, transparent 0);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      border-radius: 14px;
+      padding: 28px 22px 24px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.55),
+        0 4px 12px rgba(0, 0, 0, 0.28),
+        inset 0 0 0 1px rgba(184, 149, 82, 0.35),
+        inset 0 0 36px rgba(216, 204, 184, 0.35);
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(184, 149, 82, 0.28);
+      border-radius: 9px;
+      pointer-events: none;
+    }
+
+    /* Header & Hanko */
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hanko-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+
+    .hanko {
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--vermilion);
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--vermilion);
+      font-family: var(--font-jp);
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1;
+      background: rgba(168, 60, 50, 0.04);
+      transform: rotate(-2deg);
+    }
+
+    .hanko-label {
+      font-family: var(--font-jp);
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .title {
+      margin: 0 0 5px;
+      font-size: 23px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 14.5px;
+      font-style: italic;
+      color: var(--ink-muted);
+    }
+
+    /* =========================================================================
+       3x3 MAHJONG TILE BOARD
+       ========================================================================= */
+    .board-container {
+      position: relative;
+      z-index: 2;
+      transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .board-container.hidden-view {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.97);
+      pointer-events: none;
+      display: none;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      padding: 12px;
+      background: rgba(38, 34, 30, 0.045);
+      border-radius: 12px;
+      border: 1px solid rgba(184, 149, 82, 0.22);
+      margin-bottom: 16px;
+      touch-action: manipulation;
+    }
+
+    .tile {
+      position: relative;
+      aspect-ratio: 1 / 1.08;
+      background: linear-gradient(165deg, #fffdf9 0%, var(--tile-face) 65%, #f0e8d8 100%);
+      border: 1px solid rgba(184, 149, 82, 0.38);
+      border-radius: 10px;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow:
+        0 5px 0 var(--tile-side),
+        0 6px 0 var(--tile-side-shadow),
+        0 10px 16px rgba(38, 34, 30, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transition:
+        transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.18s ease,
+        border-color 0.2s ease,
+        background 0.25s ease;
+      user-select: none;
+      outline: none;
+    }
+
+    .tile::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1px solid rgba(184, 149, 82, 0.18);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .tile:active {
+      transform: translateY(3px);
+      box-shadow:
+        0 2px 0 var(--tile-side),
+        0 3px 0 var(--tile-side-shadow),
+        0 4px 8px rgba(38, 34, 30, 0.14);
+    }
+
+    .tile.selected {
+      transform: translateY(-5px);
+      border-color: var(--vermilion);
+      background: linear-gradient(165deg, #fffdf9 0%, #fcf4ec 100%);
+      box-shadow:
+        0 8px 0 #c9afa0,
+        0 9px 0 #a38170,
+        0 14px 24px rgba(168, 60, 50, 0.22),
+        0 0 0 2px rgba(168, 60, 50, 0.25);
+    }
+
+    .tile.matched {
+      border-color: var(--gold);
+      background: linear-gradient(165deg, #fffef8 0%, #f9eed2 100%);
+      box-shadow:
+        0 5px 0 #c9ad70,
+        0 6px 0 #9f8245,
+        0 0 24px var(--gold-glow),
+        0 0 0 2px rgba(184, 149, 82, 0.48);
+      transform: translateY(-3px);
+      z-index: 3;
+    }
+
+    .tile.dimmed { opacity: 0.42; }
+
+    .tile-kanji {
+      font-family: var(--font-jp);
+      font-size: 30px;
+      line-height: 1;
+    }
+
+    .tile-sub {
+      font-family: var(--font-serif);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .tile[data-type="fire"] .tile-kanji { color: var(--vermilion); }
+    .tile[data-type="goat"] .tile-kanji { color: #3a3228; }
+    .tile[data-type="plum"] .tile-kanji { color: #9c4a52; }
+    .tile[data-type="moon"] .tile-kanji { color: #8c6d32; }
+    .tile[data-type="wind"] .tile-kanji { color: #435754; }
+    .tile[data-type="coin"] .tile-kanji { color: #9e7b36; }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .move-hint { font-style: italic; }
+
+    .move-counter {
+      font-family: var(--font-jp);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    /* =========================================================================
+       STAGE 3: FLUID GRADIENT ORB & SEALED OMIKUJI SLIP
+       ========================================================================= */
+    .omikuji-view {
+      position: relative;
+      z-index: 2;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.75s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .omikuji-view.visible {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Fluid Gradient Sphere / Orb */
+    .orb-frame {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      margin: 4px auto 20px;
+      border-radius: 50%;
+      padding: 5px;
+      background: radial-gradient(circle, rgba(184, 149, 82, 0.24) 0%, transparent 70%);
+      box-shadow:
+        0 14px 36px rgba(168, 60, 50, 0.26),
+        0 0 28px rgba(184, 149, 82, 0.2);
+    }
+
+    .orb-canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+      box-shadow:
+        inset -10px -14px 28px rgba(20, 17, 20, 0.55),
+        inset 10px 10px 24px rgba(255, 232, 195, 0.42),
+        0 0 0 1px rgba(184, 149, 82, 0.45);
+    }
+
+    /* Subtle glass specular highlight over the orb */
+    .orb-frame::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 26%, rgba(255, 250, 240, 0.42) 0%, rgba(255, 250, 240, 0.08) 26%, transparent 56%);
+      pointer-events: none;
+    }
+
+    .slip {
+      width: 100%;
+      background: #faf6ed;
+      border: 1px solid rgba(184, 149, 82, 0.45);
+      border-radius: 6px;
+      padding: 24px 20px 22px;
+      position: relative;
+      box-shadow:
+        0 10px 28px rgba(38, 34, 30, 0.09),
+        inset 0 0 0 3px #faf6ed,
+        inset 0 0 0 4px rgba(168, 60, 50, 0.22);
+    }
+
+    .slip-rank-jp {
+      font-family: var(--font-jp);
+      font-size: 30px;
+      font-weight: 600;
+      color: var(--vermilion);
+      letter-spacing: 0.16em;
+      margin: 0 0 2px;
+      padding-left: 0.16em;
+    }
+
+    .slip-rank-en {
+      font-size: 11.5px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin: 0 0 16px;
+    }
+
+    .slip-divider {
+      width: 44px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      margin: 0 auto 18px;
+    }
+
+    .slip-message {
+      font-size: 17.5px;
+      line-height: 1.65;
+      color: var(--ink-primary);
+      margin: 0 0 18px;
+    }
+
+    .slip-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(184, 149, 82, 0.35);
+    }
+
+    .slip-matched-symbol {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .slip-matched-symbol span {
+      font-family: var(--font-jp);
+      font-size: 15px;
+      color: var(--vermilion);
+    }
+
+    .sealed-note {
+      margin: 14px 0 0;
+      font-size: 12.5px;
+      font-style: italic;
+      color: var(--ink-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      font-size: 11.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(245, 240, 230, 0.42);
+      text-align: center;
+    }
+
+    @media (max-width: 360px) {
+      .card { padding: 22px 16px 20px; }
+      .board { gap: 9px; padding: 9px; }
+      .tile-kanji { font-size: 26px; }
+      .orb-frame { width: 136px; height: 136px; }
+      .slip-message { font-size: 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+      #ambient-canvas { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient floating gold dust / ember motes -->
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+
+  <!-- Ritual golden-ember veil for suspenseful transition -->
+  <div class="ritual-veil" id="ritual-veil" aria-hidden="true"></div>
+
+  <!-- =========================================================================
+       STAGE 1: INTRO — 6-LAYER ANIME PAPER-CUT PARALLAX SCENE
+       ========================================================================= -->
+  <section class="intro-stage" id="intro-stage" aria-label="Temple of the Fire Goat Entrance">
+    <div class="parallax-scene" id="parallax-scene" aria-hidden="true">
+      <div class="parallax-frame">
+
+        <!-- Layer 1: Ivory sky, large red sun, faint gold clouds -->
+        <div class="parallax-layer layer-bg" data-depth="0.10">
+          <img src="bg.png" alt="" loading="eager" decoding="async" fetchpriority="high" />
+        </div>
+
+        <!-- Layer 2: Misty mountains, small red pagoda, water -->
+        <div class="parallax-layer layer-mountains" data-depth="0.22">
+          <img src="mountains.png" alt="" data-chroma="true" loading="eager" decoding="async" />
+        </div>
+
+        <!-- Layer 3: Ornate "2027" numeral -->
+        <div class="parallax-layer layer-year" data-depth="0.34">
+          <img src="year.png" alt="" data-chroma="true" loading="eager" decoding="async" />
+        </div>
+
+        <!-- Layer 4: Majestic Fire Goat on dark rock -->
+        <div class="parallax-layer layer-goat" data-depth="0.48">
+          <img src="goat.png" alt="" data-chroma="true" loading="eager" decoding="async" fetchpriority="high" />
+        </div>
+
+        <!-- Layer 5: Two red lanterns with gold tassels -->
+        <div class="parallax-layer layer-lanterns" data-depth="0.68">
+          <img src="lanterns.png" alt="" data-chroma="true" loading="eager" decoding="async" />
+        </div>
+
+        <!-- Layer 6: Plum blossom branches in bottom corners -->
+        <div class="parallax-layer layer-blossoms" data-depth="0.88">
+          <img src="blossoms.png" alt="" data-chroma="true" loading="eager" decoding="async" />
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Landing CTA Overlay -->
+    <div class="intro-content">
+      <p class="intro-subtitle">Year of the Fire Goat · 丁未</p>
+      <button type="button" class="btn-enter" id="enter-btn">
+        <span class="seal-dot" aria-hidden="true">未</span>
+        <span>Enter the Temple</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       STAGES 2 & 3: SANCTUM (GAME + FLUID ORB & SEALED OMIKUJI)
+       ========================================================================= -->
+  <main class="sanctum-stage hidden" id="sanctum-stage">
+    <section class="card" aria-label="2027 Year of the Fire Goat Omikuji Card">
+
+      <header class="header">
+        <div class="hanko-wrap">
+          <div class="hanko" aria-hidden="true">未</div>
+          <span class="hanko-label">丁未 · Hinoto-Hitsuji</span>
+        </div>
+        <h2 class="title">2027 · Year of the Fire Goat</h2>
+        <p class="subtitle" id="header-subtitle">Align three sacred tiles to draw your omikuji</p>
+      </header>
+
+      <!-- Stage 2: 3x3 Mahjong Sanctum Tile Ritual -->
+      <div class="board-container" id="board-view">
+        <div class="board" id="board" role="grid" aria-label="Mahjong tile swap puzzle"></div>
+        <div class="controls">
+          <span class="move-hint" id="move-hint">Tap any two tiles to swap</span>
+          <span class="move-counter" id="move-counter">Moves: 0</span>
+        </div>
+      </div>
+
+      <!-- Stage 3: Fluid Gradient Orb & Sealed Omikuji Reveal -->
+      <div class="omikuji-view" id="omikuji-view" aria-live="polite">
+        <div class="orb-frame" aria-hidden="true">
+          <canvas class="orb-canvas" id="orb-canvas" width="320" height="320"></canvas>
+        </div>
+
+        <article class="slip">
+          <h3 class="slip-rank-jp" id="slip-rank-jp">大吉</h3>
+          <p class="slip-rank-en" id="slip-rank-en">Great Blessing</p>
+          <div class="slip-divider"></div>
+          <p class="slip-message" id="slip-message"></p>
+          <div class="slip-footer">
+            <div class="slip-matched-symbol">
+              Aligned by <span id="slip-symbol-kanji">火</span> <em id="slip-symbol-name">Fire</em>
+            </div>
+          </div>
+        </article>
+
+        <p class="sealed-note" id="sealed-note">This fortune is now sealed for the year.</p>
+      </div>
+
+    </section>
+
+    <p class="footer-note">Wishing you warmth &amp; quiet clarity · 2027</p>
+  </main>
+
+  <script>
+    /* =========================================================================
+       DATA, CONFIGURATION & DOM REFERENCES
+       ========================================================================= */
+    const STORAGE_KEY = "fire_goat_2027_omikuji";
+
+    const TILE_TYPES = [
+      { id: "fire", kanji: "火", label: "Fire" },
+      { id: "goat", kanji: "未", label: "Goat" },
+      { id: "plum", kanji: "梅", label: "Plum" },
+      { id: "moon", kanji: "月", label: "Moon" },
+      { id: "wind", kanji: "風", label: "Wind" },
+      { id: "coin", kanji: "宝", label: "Treasure" }
+    ];
+
+    const WIN_LINES = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
+      [0, 3, 6], [1, 4, 7], [2, 5, 8], // columns
+      [0, 4, 8], [2, 4, 6]             // diagonals
+    ];
+
+    // Replace or expand this array with your full list of 500 prophecies
+    const PROPHECIES = [
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet opportunity will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet opportunity will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet opportunity will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet opportunity will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet opportunity will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet opportunity will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet opportunity will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet opportunity will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet opportunity will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet opportunity will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet opportunity will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet opportunity will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet opportunity will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet opportunity will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet opportunity will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet opportunity will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet opportunity will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet opportunity will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet opportunity will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet opportunity will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An old hope will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An old hope will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An old hope will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An old hope will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An old hope will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An old hope will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An old hope will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An old hope will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An old hope will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An old hope will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An old hope will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An old hope will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An old hope will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An old hope will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An old hope will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An old hope will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An old hope will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An old hope will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An old hope will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An old hope will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful choice will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful choice will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful choice will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful choice will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful choice will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful choice will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful choice will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful choice will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful choice will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful choice will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful choice will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful choice will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful choice will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful choice will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful choice will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful choice will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful choice will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful choice will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful choice will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful choice will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A familiar place will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A familiar place will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A familiar place will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A familiar place will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A familiar place will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A familiar place will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A familiar place will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A familiar place will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A familiar place will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A familiar place will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A familiar place will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A familiar place will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A familiar place will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A familiar place will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A familiar place will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A familiar place will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A familiar place will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A familiar place will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A familiar place will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A familiar place will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new friendship will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new friendship will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new friendship will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new friendship will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new friendship will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new friendship will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new friendship will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new friendship will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new friendship will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new friendship will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new friendship will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new friendship will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new friendship will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new friendship will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new friendship will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new friendship will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new friendship will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new friendship will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new friendship will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new friendship will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A patient effort will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A patient effort will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A patient effort will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A patient effort will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A patient effort will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A patient effort will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A patient effort will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A patient effort will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A patient effort will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A patient effort will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A patient effort will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A patient effort will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A patient effort will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A patient effort will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A patient effort will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A patient effort will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A patient effort will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A patient effort will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A patient effort will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A patient effort will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A small kindness will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A small kindness will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A small kindness will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A small kindness will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A small kindness will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A small kindness will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A small kindness will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A small kindness will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A small kindness will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A small kindness will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A small kindness will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A small kindness will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A small kindness will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A small kindness will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A small kindness will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A small kindness will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A small kindness will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A small kindness will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A small kindness will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A small kindness will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A creative idea will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A creative idea will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A creative idea will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A creative idea will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A creative idea will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A creative idea will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A creative idea will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A creative idea will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A creative idea will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A creative idea will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A creative idea will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A creative idea will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A creative idea will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A creative idea will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A creative idea will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A creative idea will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A creative idea will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A creative idea will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A creative idea will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A creative idea will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A gentle change will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A gentle change will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A gentle change will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A gentle change will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A gentle change will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A gentle change will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A gentle change will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A gentle change will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A gentle change will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A gentle change will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A gentle change will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A gentle change will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A gentle change will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A gentle change will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A gentle change will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A gentle change will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A gentle change will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A gentle change will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A gentle change will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A gentle change will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A long-awaited answer will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A long-awaited answer will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A long-awaited answer will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A long-awaited answer will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A long-awaited answer will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A long-awaited answer will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A long-awaited answer will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A long-awaited answer will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A long-awaited answer will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A long-awaited answer will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A long-awaited answer will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A long-awaited answer will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A long-awaited answer will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A long-awaited answer will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A long-awaited answer will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A long-awaited answer will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A long-awaited answer will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A long-awaited answer will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A long-awaited answer will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A long-awaited answer will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A shared journey will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A shared journey will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A shared journey will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A shared journey will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A shared journey will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A shared journey will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A shared journey will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A shared journey will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A shared journey will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A shared journey will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A shared journey will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A shared journey will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A shared journey will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A shared journey will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A shared journey will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A shared journey will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A shared journey will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A shared journey will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A shared journey will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A shared journey will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A simple ritual will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A simple ritual will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A simple ritual will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A simple ritual will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A simple ritual will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A simple ritual will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A simple ritual will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A simple ritual will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A simple ritual will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A simple ritual will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A simple ritual will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A simple ritual will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A simple ritual will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A simple ritual will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A simple ritual will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A simple ritual will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A simple ritual will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A simple ritual will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A simple ritual will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A simple ritual will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A careful conversation will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A careful conversation will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A careful conversation will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A careful conversation will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A careful conversation will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A careful conversation will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A careful conversation will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A careful conversation will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A careful conversation will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A careful conversation will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A careful conversation will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A careful conversation will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A careful conversation will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A careful conversation will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A careful conversation will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A careful conversation will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A careful conversation will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A careful conversation will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A careful conversation will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A careful conversation will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unexpected invitation will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unexpected invitation will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unexpected invitation will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unexpected invitation will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unexpected invitation will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unexpected invitation will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unexpected invitation will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unexpected invitation will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unexpected invitation will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unexpected invitation will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unexpected invitation will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unexpected invitation will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unexpected invitation will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unexpected invitation will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unexpected invitation will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unexpected invitation will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unexpected invitation will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unexpected invitation will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unexpected invitation will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unexpected invitation will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A forgotten talent will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A forgotten talent will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A forgotten talent will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A forgotten talent will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A forgotten talent will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A forgotten talent will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A forgotten talent will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A forgotten talent will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A forgotten talent will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A forgotten talent will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A forgotten talent will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A forgotten talent will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A forgotten talent will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A forgotten talent will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A forgotten talent will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A forgotten talent will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A forgotten talent will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A forgotten talent will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A forgotten talent will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A forgotten talent will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A peaceful morning will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A peaceful morning will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A peaceful morning will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A peaceful morning will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A peaceful morning will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A peaceful morning will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A peaceful morning will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A peaceful morning will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A peaceful morning will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A peaceful morning will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A peaceful morning will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A peaceful morning will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A peaceful morning will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A peaceful morning will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A peaceful morning will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A peaceful morning will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A peaceful morning will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A peaceful morning will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A peaceful morning will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A peaceful morning will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A modest beginning will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A modest beginning will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A modest beginning will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A modest beginning will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A modest beginning will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A modest beginning will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A modest beginning will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A modest beginning will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A modest beginning will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A modest beginning will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A modest beginning will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A modest beginning will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A modest beginning will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A modest beginning will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A modest beginning will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A modest beginning will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A modest beginning will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A modest beginning will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A modest beginning will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A modest beginning will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A sincere promise will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A sincere promise will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A sincere promise will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A sincere promise will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A sincere promise will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A sincere promise will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A sincere promise will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A sincere promise will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A sincere promise will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A sincere promise will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A sincere promise will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A sincere promise will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A sincere promise will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A sincere promise will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A sincere promise will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A sincere promise will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A sincere promise will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A sincere promise will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A sincere promise will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A sincere promise will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new perspective will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new perspective will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new perspective will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new perspective will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new perspective will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new perspective will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new perspective will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new perspective will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new perspective will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new perspective will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new perspective will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new perspective will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new perspective will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new perspective will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new perspective will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new perspective will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A new perspective will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A new perspective will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A new perspective will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A new perspective will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A meaningful encounter will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A meaningful encounter will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A meaningful encounter will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A meaningful encounter will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A meaningful encounter will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A meaningful encounter will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A meaningful encounter will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A meaningful encounter will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A meaningful encounter will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A meaningful encounter will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A meaningful encounter will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A meaningful encounter will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A meaningful encounter will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A meaningful encounter will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A meaningful encounter will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A meaningful encounter will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A meaningful encounter will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A meaningful encounter will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A meaningful encounter will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A meaningful encounter will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet ambition will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet ambition will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet ambition will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet ambition will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet ambition will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet ambition will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet ambition will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet ambition will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet ambition will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet ambition will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet ambition will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet ambition will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet ambition will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet ambition will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet ambition will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet ambition will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A quiet ambition will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A quiet ambition will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A quiet ambition will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A quiet ambition will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A steady habit will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A steady habit will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A steady habit will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A steady habit will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A steady habit will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A steady habit will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A steady habit will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A steady habit will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A steady habit will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A steady habit will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A steady habit will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A steady habit will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A steady habit will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A steady habit will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A steady habit will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A steady habit will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A steady habit will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A steady habit will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A steady habit will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A steady habit will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A generous gesture will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A generous gesture will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A generous gesture will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A generous gesture will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A generous gesture will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A generous gesture will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A generous gesture will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A generous gesture will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A generous gesture will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A generous gesture will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A generous gesture will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A generous gesture will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A generous gesture will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A generous gesture will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A generous gesture will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A generous gesture will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A generous gesture will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A generous gesture will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A generous gesture will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A generous gesture will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unfinished dream will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unfinished dream will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unfinished dream will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unfinished dream will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unfinished dream will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unfinished dream will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unfinished dream will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unfinished dream will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unfinished dream will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unfinished dream will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unfinished dream will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unfinished dream will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unfinished dream will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unfinished dream will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unfinished dream will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unfinished dream will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "An unfinished dream will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "An unfinished dream will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "An unfinished dream will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "An unfinished dream will show that steady work has been taking root. Trust the unseen progress."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful message will bring a welcome sense of direction. Trust what you have learned."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful message will grow into something worthwhile. Give it time and attention."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful message will make room for a kinder season. Let the change unfold naturally."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful message will reveal a possibility you had not considered. Stay curious."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful message will strengthen a bond that matters. Meet it with an open heart."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful message will make an ordinary day feel quietly luminous. Notice the small details."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful message will lead to a useful discovery. Follow the question that remains."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful message will reward your patience in its own time. Keep tending what matters."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful message will help you release an old worry. Leave some space for peace."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful message will become the beginning of lasting progress. Take the next small step."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful message will remind you that care is never wasted. Offer it freely and receive it well."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful message will bring clarity after a period of uncertainty. Do not hurry the answer."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful message will connect your effort with the right opportunity. Be ready to begin."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful message will make a familiar path feel new. Look again with softer eyes."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful message will bring warmth to the people around you. Let kindness be uncomplicated."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful message will help you find balance in a busy season. Protect your quiet hours."
+      },
+      {
+        rankJp: "大吉",
+        rankEn: "Great Blessing",
+        text: "A thoughtful message will turn a difficult lesson into useful wisdom. Carry the lesson, not the weight."
+      },
+      {
+        rankJp: "中吉",
+        rankEn: "Quiet Joy",
+        text: "A thoughtful message will bring a moment worth remembering. Be fully present when it arrives."
+      },
+      {
+        rankJp: "吉",
+        rankEn: "Good Fortune",
+        text: "A thoughtful message will make your next decision easier. Choose what supports the life you seek."
+      },
+      {
+        rankJp: "小吉",
+        rankEn: "Steady Light",
+        text: "A thoughtful message will show that steady work has been taking root. Trust the unseen progress."
+      }
+  ];
+
+    // DOM References
+    const introStageEl   = document.getElementById("intro-stage");
+    const sanctumStageEl = document.getElementById("sanctum-stage");
+    const ritualVeilEl   = document.getElementById("ritual-veil");
+    const enterBtn       = document.getElementById("enter-btn");
+    const headerSubtitle = document.getElementById("header-subtitle");
+    const boardViewEl    = document.getElementById("board-view");
+    const boardEl        = document.getElementById("board");
+    const moveHintEl     = document.getElementById("move-hint");
+    const moveCounterEl  = document.getElementById("move-counter");
+    const omikujiViewEl  = document.getElementById("omikuji-view");
+    const slipRankJpEl   = document.getElementById("slip-rank-jp");
+    const slipRankEnEl   = document.getElementById("slip-rank-en");
+    const slipMessageEl  = document.getElementById("slip-message");
+    const slipKanjiEl    = document.getElementById("slip-symbol-kanji");
+    const slipNameEl     = document.getElementById("slip-symbol-name");
+    const sealedNoteEl   = document.getElementById("sealed-note");
+
+    // Game State
+    let grid = [];
+    let selectedIndex = null;
+    let moveCount = 0;
+    let isLocked = false;
+    let orbAnimationId = null;
+
+    /* =========================================================================
+       CHROMA KEY — AUTOMATIC GREEN SCREEN (#00FF00) REMOVAL
+       Strips pure green pixels with soft feathering & spill suppression.
+       Works automatically on GitHub Pages or any local dev server.
+       ========================================================================= */
+    function removeGreenScreen(img) {
+      if (!img || img.dataset.chromaDone === "1") return;
+      img.dataset.chromaDone = "1";
+
+      try {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) return;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const data = imageData.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+
+          // How strongly green dominates over red and blue
+          const maxRB = Math.max(r, b);
+          const greenExcess = g - maxRB;
+
+          if (g > 110 && greenExcess > 35) {
+            if (greenExcess > 95) {
+              // Pure green screen pixel -> fully transparent
+              data[i + 3] = 0;
+            } else {
+              // Soft edge feathering so outlines look crisp
+              const alpha = 1 - (greenExcess - 35) / 60;
+              data[i + 3] = Math.round(data[i + 3] * Math.max(0, Math.min(1, alpha)));
+              // Despill any lingering green tint along the edge
+              data[i + 1] = Math.min(g, maxRB + 12);
+            }
+          }
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+
+        if (canvas.toBlob) {
+          canvas.toBlob((blob) => {
+            if (blob) {
+              img.addEventListener("load", () => img.classList.add("chroma-ready"), { once: true });
+              img.src = URL.createObjectURL(blob);
+            } else {
+              img.classList.add("chroma-ready");
+            }
+          }, "image/png");
+        } else {
+          img.addEventListener("load", () => img.classList.add("chroma-ready"), { once: true });
+          img.src = canvas.toDataURL("image/png");
+        }
+      } catch (err) {
+        // Opening via file:// can block canvas pixel reads in some browsers.
+        console.warn("Chroma key skipped (serve via GitHub Pages or a local server):", img.src, err);
+        img.classList.add("chroma-ready");
+      }
+    }
+
+    function initChromaKey() {
+      document.querySelectorAll('img[data-chroma="true"]').forEach((img) => {
+        if (img.complete && img.naturalWidth > 0) {
+          removeGreenScreen(img);
+        } else {
+          img.addEventListener("load", () => removeGreenScreen(img), { once: true });
+        }
+      });
+    }
+
+    /* =========================================================================
+       SUBTLE WEB AUDIO RITUAL SOUND (Zero external files)
+       ========================================================================= */
+    function playTempleBell() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        [196, 392.4, 588.8].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.14 : 0.045 / (i + 1), now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8 - i * 0.4);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 2.9);
+        });
+      } catch (e) {
+        // Silently ignore if audio is blocked by device policy
+      }
+    }
+
+    function playTileClack() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(210, now + 0.045);
+
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } catch (e) {}
+    }
+
+    /* =========================================================================
+       STAGE 1: PARALLAX CONTROLLER (Auto Sway + Mouse, Touch & Device Tilt)
+       ========================================================================= */
+    let parallaxRafId = null;
+
+    function initParallax() {
+      const layers = document.querySelectorAll(".parallax-layer");
+      if (!layers.length) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+      let inputX = 0, inputY = 0;
+      let smoothX = 0, smoothY = 0;
+      const startTime = performance.now();
+
+      function tick(now) {
+        if (introStageEl.classList.contains("hidden") || introStageEl.classList.contains("entering")) {
+          parallaxRafId = null;
+          return;
+        }
+
+        // Gentle automatic floating sway
+        const t = (now - startTime) * 0.001;
+        const swayX = Math.sin(t * 0.55) * 0.22;
+        const swayY = Math.cos(t * 0.42) * 0.14;
+
+        // Smoothly interpolate toward combined input + automatic sway
+        const targetX = inputX + swayX;
+        const targetY = inputY + swayY;
+        smoothX += (targetX - smoothX) * 0.08;
+        smoothY += (targetY - smoothY) * 0.08;
+
+        layers.forEach((layer) => {
+          const depth = parseFloat(layer.dataset.depth || "0.2");
+          const x = smoothX * depth * 32;
+          const y = smoothY * depth * 22;
+          layer.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        });
+
+        parallaxRafId = requestAnimationFrame(tick);
+      }
+
+      parallaxRafId = requestAnimationFrame(tick);
+
+      window.addEventListener("mousemove", (e) => {
+        if (introStageEl.classList.contains("hidden")) return;
+        inputX = -((e.clientX / window.innerWidth - 0.5) * 2);
+        inputY = -((e.clientY / window.innerHeight - 0.5) * 2);
+      }, { passive: true });
+
+      window.addEventListener("touchmove", (e) => {
+        if (introStageEl.classList.contains("hidden") || !e.touches.length) return;
+        const t = e.touches[0];
+        inputX = -((t.clientX / window.innerWidth - 0.5) * 2);
+        inputY = -((t.clientY / window.innerHeight - 0.5) * 2);
+      }, { passive: true });
+
+      window.addEventListener("touchend", () => {
+        inputX = 0;
+        inputY = 0;
+      }, { passive: true });
+
+      window.addEventListener("deviceorientation", (e) => {
+        if (introStageEl.classList.contains("hidden")) return;
+        if (e.gamma === null || e.beta === null) return;
+        inputX = -Math.max(-1, Math.min(1, e.gamma / 26));
+        inputY = -Math.max(-1, Math.min(1, (e.beta - 45) / 26));
+      }, { passive: true });
+    }
+
+    enterBtn.addEventListener("click", () => {
+      if (introStageEl.classList.contains("entering")) return;
+
+      // Stop parallax loop so CSS zoom-through owns the transform smoothly
+      if (parallaxRafId) {
+        cancelAnimationFrame(parallaxRafId);
+        parallaxRafId = null;
+      }
+
+      // Beat 1: Strike the temple bell & zoom through the 6 layers
+      playTempleBell();
+      introStageEl.classList.add("entering");
+
+      // Beat 2: Brief warm amber-gold veil swell for suspense
+      setTimeout(() => {
+        if (ritualVeilEl) ritualVeilEl.classList.add("active");
+      }, 650);
+
+      // Beat 3: Part the mist and reveal the Mahjong Sanctum
+      setTimeout(() => {
+        introStageEl.classList.add("exiting");
+        sanctumStageEl.classList.remove("hidden");
+        requestAnimationFrame(() => {
+          sanctumStageEl.classList.add("visible");
+          if (ritualVeilEl) ritualVeilEl.classList.remove("active");
+        });
+      }, 1150);
+
+      setTimeout(() => {
+        introStageEl.classList.add("hidden");
+      }, 2050);
+    });
+
+    /* =========================================================================
+       STAGE 2: MAHJONG BOARD LOGIC
+       ========================================================================= */
+    function generateSolvableBoard() {
+      const pool = [...TILE_TYPES].sort(() => Math.random() - 0.5);
+      const trio = pool[0];
+      const fillers = pool.slice(1);
+      const deck = [trio, trio, trio, fillers[0], fillers[0], fillers[1], fillers[1], fillers[2], fillers[3]];
+
+      let attempts = 0;
+      do {
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        attempts++;
+      } while (findWinningLine(deck) !== null && attempts < 40);
+
+      return deck;
+    }
+
+    function findWinningLine(currentGrid) {
+      for (const line of WIN_LINES) {
+        const [a, b, c] = line;
+        if (currentGrid[a] && currentGrid[a].id === currentGrid[b].id && currentGrid[a].id === currentGrid[c].id) {
+          return { line, symbol: currentGrid[a] };
+        }
+      }
+      return null;
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+      grid.forEach((tile, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tile";
+        btn.dataset.type = tile.id;
+        btn.setAttribute("aria-label", `${tile.label} tile`);
+        if (selectedIndex === index) btn.classList.add("selected");
+
+        const kanji = document.createElement("span");
+        kanji.className = "tile-kanji";
+        kanji.textContent = tile.kanji;
+
+        const sub = document.createElement("span");
+        sub.className = "tile-sub";
+        sub.textContent = tile.label;
+
+        btn.appendChild(kanji);
+        btn.appendChild(sub);
+        btn.addEventListener("click", () => handleTileTap(index));
+        boardEl.appendChild(btn);
+      });
+    }
+
+    function handleTileTap(index) {
+      if (isLocked) return;
+
+      if (selectedIndex === null) {
+        selectedIndex = index;
+        moveHintEl.textContent = "Tap another tile to swap";
+        renderBoard();
+      } else if (selectedIndex === index) {
+        selectedIndex = null;
+        moveHintEl.textContent = "Tap any two tiles to swap";
+        renderBoard();
+      } else {
+        const temp = grid[selectedIndex];
+        grid[selectedIndex] = grid[index];
+        grid[index] = temp;
+        selectedIndex = null;
+        moveCount++;
+        moveCounterEl.textContent = `Moves: ${moveCount}`;
+        moveHintEl.textContent = "Tap any two tiles to swap";
+        playTileClack();
+        renderBoard();
+
+        const win = findWinningLine(grid);
+        if (win) handleWin(win);
+      }
+    }
+
+    function handleWin({ line, symbol }) {
+      isLocked = true;
+      moveHintEl.textContent = "Aligned… drawing your fortune";
+      playTempleBell();
+
+      boardEl.querySelectorAll(".tile").forEach((el, idx) => {
+        if (line.includes(idx)) el.classList.add("matched");
+        else el.classList.add("dimmed");
+      });
+
+      const chosen = PROPHECIES[Math.floor(Math.random() * PROPHECIES.length)];
+
+      // Permanently seal this device's 2027 fortune in localStorage
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          prophecy: chosen,
+          symbol: symbol,
+          year: 2027,
+          sealedAt: new Date().toISOString()
+        }));
+      } catch (e) {
+        // Ignore storage quota errors in restricted browsing modes
+      }
+
+      // Suspenseful golden pause before revealing the orb & sealed slip
+      setTimeout(() => showOmikuji(chosen, symbol, false), 1150);
+    }
+
+    /* =========================================================================
+       STAGE 3: FLUID GRADIENT ORB CANVAS & OMIKUJI REVEAL
+       ========================================================================= */
+    function startFluidOrb() {
+      const canvas = document.getElementById("orb-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const size = canvas.width;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2;
+
+      // Living Fire Goat palette blobs (vermilion, molten amber, gold, rose ember, indigo)
+      const blobs = [
+        { color: "#a83c32", r: 0.62, speedX: 0.42, speedY: 0.31, phase: 0.0, orbit: 0.24 },
+        { color: "#d97b38", r: 0.56, speedX: 0.36, speedY: 0.48, phase: 1.7, orbit: 0.26 },
+        { color: "#e5c378", r: 0.44, speedX: 0.51, speedY: 0.29, phase: 3.1, orbit: 0.22 },
+        { color: "#8e3446", r: 0.58, speedX: 0.29, speedY: 0.44, phase: 4.4, orbit: 0.25 },
+        { color: "#27233a", r: 0.52, speedX: 0.23, speedY: 0.38, phase: 2.3, orbit: 0.28 }
+      ];
+
+      let startTime = performance.now();
+
+      function render(now) {
+        const t = (now - startTime) * 0.001;
+
+        ctx.save();
+        ctx.clearRect(0, 0, size, size);
+
+        // Clip to perfect sphere
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Deep base charcoal-indigo
+        ctx.fillStyle = "#1b161b";
+        ctx.fillRect(0, 0, size, size);
+
+        // Additive/screen blending for ink-in-water silk flow
+        ctx.globalCompositeOperation = "screen";
+
+        for (const b of blobs) {
+          const bx = cx + Math.cos(t * b.speedX + b.phase) * (radius * b.orbit);
+          const by = cy + Math.sin(t * b.speedY + b.phase * 1.3) * (radius * b.orbit);
+          const br = radius * (b.r + Math.sin(t * 0.7 + b.phase) * 0.06);
+
+          const grad = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+          grad.addColorStop(0, b.color);
+          grad.addColorStop(0.6, b.color + "88");
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+        orbAnimationId = requestAnimationFrame(render);
+      }
+
+      if (orbAnimationId) cancelAnimationFrame(orbAnimationId);
+      orbAnimationId = requestAnimationFrame(render);
+    }
+
+    function showOmikuji(prophecy, symbol, isReturning) {
+      slipRankJpEl.textContent = prophecy.rankJp;
+      slipRankEnEl.textContent = prophecy.rankEn;
+      slipMessageEl.textContent = prophecy.text;
+      slipKanjiEl.textContent = symbol ? symbol.kanji : "火";
+      slipNameEl.textContent = symbol ? symbol.label : "Fire";
+
+      headerSubtitle.textContent = "Your omikuji for the year ahead";
+      sealedNoteEl.textContent = isReturning
+        ? "Your fortune for 2027 has already been sealed."
+        : "This fortune is now sealed for the year.";
+
+      boardViewEl.classList.add("hidden-view");
+      omikujiViewEl.style.display = "flex";
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          omikujiViewEl.classList.add("visible");
+          startFluidOrb();
+        });
+      });
+    }
+
+    /* =========================================================================
+       AMBIENT FLOATING GOLD DUST / EMBER MOTES
+       ========================================================================= */
+    function initAmbientCanvas() {
+      const canvas = document.getElementById("ambient-canvas");
+      if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const ctx = canvas.getContext("2d");
+      let width = 0, height = 0;
+      const motes = [];
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener("resize", resize);
+
+      for (let i = 0; i < 24; i++) {
+        motes.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 1.4 + 0.5,
+          vx: (Math.random() - 0.5) * 0.14,
+          vy: -(Math.random() * 0.18 + 0.06),
+          alpha: Math.random() * 0.35 + 0.14
+        });
+      }
+
+      function tick() {
+        ctx.clearRect(0, 0, width, height);
+        for (const m of motes) {
+          m.x += m.vx;
+          m.y += m.vy;
+          if (m.y < -10) { m.y = height + 10; m.x = Math.random() * width; }
+          if (m.x < -10) m.x = width + 10;
+          if (m.x > width + 10) m.x = -10;
+
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(218, 185, 118, ${m.alpha})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    /* =========================================================================
+       INITIALIZATION & DEV RESET (?reset=1)
+       ========================================================================= */
+    window.addEventListener("load", () => {
+      initAmbientCanvas();
+      initChromaKey();
+
+      // Dev-only reset query param so you can easily test the full flow
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("reset") === "1") {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      }
+
+      // Check if this browser already has a sealed 2027 fortune
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw);
+      } catch (e) {
+        saved = null;
+      }
+
+      if (saved && saved.prophecy) {
+        // Bypass intro & puzzle straight to their sealed orb + prophecy
+        introStageEl.classList.add("hidden");
+        sanctumStageEl.classList.remove("hidden");
+        sanctumStageEl.classList.add("visible");
+        showOmikuji(saved.prophecy, saved.symbol, true);
+      } else {
+        // Fresh visitor: start at the Temple Entrance with parallax
+        initParallax();
+        grid = generateSolvableBoard();
+        renderBoard();
+      }
+    });
+  </script>
+</body>
+</html>
